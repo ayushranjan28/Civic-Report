@@ -1,0 +1,5 @@
+﻿console.log(' Map button clicked, current view:', view);
+console.log(' mapRef.current:', mapRef.current);
+console.log(' window.L:', (window as any).L);
+console.log(' window.map:', (window as any).map);
+console.log(' mapReadyRef.current:', mapReadyRef.current);
