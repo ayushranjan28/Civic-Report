@@ -38,6 +38,36 @@ export interface IReport extends Document {
     rating: number;
     comment?: string;
   };
+  aiAnalysis?: {
+    category: string;
+    severityEstimate: 'Low' | 'Medium' | 'High' | 'Critical';
+    keywords: string[];
+    entities: string[];
+    possibleDepartment: string;
+    confidence: number;
+    reasoning: string;
+  };
+  clusterId?: IIncidentCluster['_id'];
+  similarityScore?: number;
+  clusteringReason?: string;
+  embedding?: number[];
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+// Incident Cluster Types
+export interface IIncidentCluster extends Document {
+  primaryCategory: string;
+  status: 'Open' | 'Merged' | 'Resolved';
+  location: {
+    lat: number;
+    long: number;
+  };
+  reports: IReport['_id'][];
+  resolutionNotes?: string;
+  priorityScore?: number;
+  priorityLevel?: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+  priorityFactors?: Record<string, any>;
   createdAt: Date;
   updatedAt: Date;
 }

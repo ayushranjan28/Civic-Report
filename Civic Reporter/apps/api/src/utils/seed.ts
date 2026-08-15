@@ -1,22 +1,27 @@
-import Department from '../models/Department';
-import User from '../models/User';
+import { PrismaClient } from '@prisma/client';
 
+const prisma = new PrismaClient();
+
+const DEFAULT_DEPARTMENTS = [
+  { name: 'Sanitation',   categories: ['Garbage', 'Sewage'] },
+  { name: 'Public Works', categories: ['Pothole', 'Road Damage', 'Tree Fall'] },
+  { name: 'Water Supply', categories: ['Water Leak'] },
+  { name: 'Electricity',  categories: ['Electricity', 'Street Light'] },
+  { name: 'Traffic',      categories: ['Traffic Signal'] },
+];
+
+/**
+ * Seeds the database with default departments.
+ * Safe to call multiple times — uses upsert so it never duplicates.
+ */
 export async function seedDefaults(): Promise<void> {
-  // Seed departments
-  await Department.createDefaultDepartments();
-
-  // Seed admin user if provided
-  const adminPhone = process.env.ADMIN_PHONE;
-  const adminName = process.env.ADMIN_NAME || 'Administrator';
-  if (adminPhone) {
-    let admin = await User.findOne({ phone: adminPhone });
-    if (!admin) {
-      admin = new User({ phone: adminPhone, name: adminName, role: 'admin', isVerified: true });
-      await admin.save();
-      // eslint-disable-next-line no-console
-      console.log(`Seeded admin user ${adminPhone}`);
-    }
+  for (const dept of DEFAULT_DEPARTMENTS) {
+    await prisma.department.upsert({
+      where: { name: dept.name },
+      update: { categories: dept.categories },
+      create: { name: dept.name, categories: dept.categories },
+    });
   }
+  // eslint-disable-next-line no-console
+  console.log('✅ Default departments seeded');
 }
-
-

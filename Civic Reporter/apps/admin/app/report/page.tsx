@@ -11,12 +11,6 @@ export default function ReportPage() {
   const [lng, setLng] = React.useState(0);
   const [loading, setLoading] = React.useState(false);
   const [reports, setReports] = React.useState<any[]>([]);
-  
-  // Debug: Track reports state changes
-  React.useEffect(() => {
-    console.log('Reports state updated:', reports);
-    console.log('Reports count:', reports.length);
-  }, [reports]);
   const [view, setView] = React.useState<'map' | 'form' | 'list'>('map');
   const [filterStatus, setFilterStatus] = React.useState("");
   const [filterCategory, setFilterCategory] = React.useState("");
@@ -30,59 +24,52 @@ export default function ReportPage() {
 
   React.useEffect(() => {
     const t = localStorage.getItem('auth_token');
-    console.log('🔐 Auth token from localStorage:', t ? 'Found' : 'Not found');
-    
-    if (!t) {
-      console.log('❌ No auth token, redirecting to login');
-      router.push('/login');
-      return;
-    }
-    
-    // Try to decode the JWT to see user info (for debugging)
+    if (!t) { router.push('/login'); return; }
+
+    // Decode token to get user sub for notification matching
     try {
-      const tokenParts = t.split('.');
-      if (tokenParts.length === 3) {
-        const payload = JSON.parse(atob(tokenParts[1]));
-        console.log('🎯 Token payload:', { sub: payload.sub, role: payload.role, exp: payload.exp });
-        console.log('🕒 Token expires:', new Date(payload.exp * 1000));
-        console.log('⏰ Current time:', new Date());
-        console.log('🔍 Token valid:', payload.exp * 1000 > Date.now());
-      }
-    } catch (e) {
-      console.error('❌ Failed to decode token:', e);
-    }
-    
+      const payload = JSON.parse(atob(t.split('.')[1]));
+      setUser(payload);
+    } catch { /* ignore */ }
+
     setToken(t);
     fetchMyReports(t);
-    // Try to get current location (optional)
+
     if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition((pos) => {
+      navigator.geolocation.getCurrentPosition(pos => {
         setLat(pos.coords.latitude);
         setLng(pos.coords.longitude);
       });
     }
-    
-    // Initialize map after component mounts
-    setTimeout(() => {
-      initMap();
-    }, 100);
+    setTimeout(() => { initMap(); }, 100);
   }, [router]);
+
+  // Socket.io — notify citizen when their own reports change status
+  React.useEffect(() => {
+    if (!token) return;
+    const io = (window as any).io;
+    if (!io) return;
+    const socket = io('http://localhost:4000', {
+      auth: { token }
+    });
+    socket.on('report:update', (updated: any) => {
+      const statusLabel: Record<string, string> = {
+        SUBMITTED: 'Pending', ACKNOWLEDGED: 'Acknowledged', IN_PROGRESS: 'In Progress', RESOLVED: 'Resolved'
+      };
+      const msg = `Your ${updated.category || 'report'} status changed to ${statusLabel[updated.status] || updated.status}`;
+      setNotifications(prev => [{ id: Date.now(), msg, time: new Date().toLocaleTimeString() }, ...prev]);
+      setReports(prev => prev.map((r: any) => r.id === updated.id ? { ...r, ...updated } : r));
+    });
+    return () => socket.disconnect();
+  }, [token]);
 
   const fetchMyReports = async (authToken: string) => {
     try {
-      console.log('Fetching reports with token:', authToken ? 'Token exists' : 'No token');
       const res = await fetch('http://localhost:4000/api/reports/my-reports', {
         headers: { 'Authorization': `Bearer ${authToken}` }
       });
-      console.log('API Response status:', res.status);
-      if (!res.ok) {
-        const errorText = await res.text();
-        console.error('API Error:', errorText);
-        throw new Error(`Failed to fetch reports: ${res.status} ${errorText}`);
-      }
+      if (!res.ok) throw new Error(`Failed to fetch reports: ${res.status}`);
       const json = await res.json();
-      console.log('API Response:', json);
-      console.log('Reports data:', json.data?.reports);
       setReports(json.data?.reports || []);
     } catch (e: any) {
       console.error('Failed to fetch reports:', e.message);
@@ -110,18 +97,35 @@ export default function ReportPage() {
   const submitReport = async () => {
     try {
       setLoading(true);
+      let body: BodyInit;
+      let headers: Record<string, string> = { 'Authorization': `Bearer ${token}` };
+
+      if (photo) {
+        // Use FormData to send photo + fields together
+        const fd = new FormData();
+        fd.append('media', photo);
+        fd.append('description', description);
+        fd.append('category', category);
+        fd.append('location', JSON.stringify({ lat, long: lng }));
+        body = fd;
+        // Do NOT set Content-Type — browser sets it with correct boundary for multipart
+      } else {
+        headers['Content-Type'] = 'application/json';
+        body = JSON.stringify({ description, category, location: { lat, long: lng } });
+      }
+
       const res = await fetch('http://localhost:4000/api/reports', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-        body: JSON.stringify({
-          description,
-          category,
-          location: { lat, long: lng }
-        })
+        headers,
+        body,
       });
-      if (!res.ok) throw new Error('Failed to submit report');
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: 'Failed to submit report' }));
+        throw new Error(err.error || 'Failed to submit report');
+      }
       alert('Report submitted!');
       setDescription("");
+      setPhoto(null);
       setView('list');
       fetchMyReports(token);
     } catch (e: any) {
@@ -311,6 +315,43 @@ export default function ReportPage() {
                   </span>
                 )}
               </button>
+
+              {/* Notification Dropdown */}
+              {showNotifications && (
+                <div style={{
+                  position: 'absolute', top: '56px', right: '1rem', width: '340px', maxHeight: '400px',
+                  overflowY: 'auto', background: 'white', borderRadius: '0.75rem',
+                  border: '1px solid #e5e7eb', boxShadow: '0 20px 40px rgba(0,0,0,0.15)', zIndex: 9999,
+                  padding: '0.75rem'
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', padding: '0 0.25rem' }}>
+                    <span style={{ fontWeight: 700, fontSize: '0.875rem', color: '#111827' }}>🔔 Notifications</span>
+                    {notifications.length > 0 && (
+                      <button
+                        onClick={() => { setNotifications([]); setShowNotifications(false); }}
+                        style={{ fontSize: '0.75rem', color: '#6b7280', background: 'none', border: 'none', cursor: 'pointer' }}
+                      >
+                        Clear all
+                      </button>
+                    )}
+                  </div>
+                  {notifications.length === 0 ? (
+                    <div style={{ textAlign: 'center', padding: '2rem 0', color: '#9ca3af', fontSize: '0.875rem' }}>
+                      No notifications yet
+                    </div>
+                  ) : (
+                    notifications.map((n: any) => (
+                      <div key={n.id} style={{
+                        padding: '0.5rem 0.75rem', borderRadius: '0.5rem', marginBottom: '0.5rem',
+                        background: '#f0fdf4', border: '1px solid #d1fae5', fontSize: '0.8rem', color: '#374151'
+                      }}>
+                        <div>{n.msg}</div>
+                        <div style={{ fontSize: '0.7rem', color: '#9ca3af', marginTop: '0.25rem' }}>{n.time}</div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
               
               {/* User Profile */}
               <div className="flex items-center gap-3">
@@ -324,7 +365,7 @@ export default function ReportPage() {
                   <p className="text-xs text-gray-500">{user?.email || 'demo@citizen.com'}</p>
                 </div>
                 <button 
-                  onClick={() => { localStorage.removeItem('auth_token'); router.push('/login'); }}
+                  onClick={() => { localStorage.removeItem('auth_token'); localStorage.removeItem('admin_token'); router.push('/login'); }}
                   className="p-2 text-gray-600 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                   title="Logout"
                 >
@@ -435,7 +476,7 @@ export default function ReportPage() {
         </div>
 
         {/* Main Content */}
-        <div className="flex-1 p-6">
+        <div className="flex-1 p-6 overflow-y-auto">
           {/* Filter Chips above content when in map/list */}
           {view !== 'form' && (
             <div className="mb-4 flex flex-wrap gap-2">
@@ -640,6 +681,17 @@ export default function ReportPage() {
                       <p className="text-gray-600 text-sm mb-4 line-clamp-3">
                         {report.description || 'No description provided'}
                       </p>
+                      
+                      {report.mediaUrl && (
+                        <div className="mb-4 rounded-lg overflow-hidden border border-gray-200">
+                          <img 
+                            src={report.mediaUrl.startsWith('http') ? report.mediaUrl : `http://localhost:4000${report.mediaUrl.startsWith('/') ? '' : '/'}${report.mediaUrl}`} 
+                            alt="Report evidence" 
+                            className="w-full h-32 object-cover"
+                            onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                          />
+                        </div>
+                      )}
                       
                       <div className="flex items-center justify-between">
                         <div className="text-xs text-gray-500">

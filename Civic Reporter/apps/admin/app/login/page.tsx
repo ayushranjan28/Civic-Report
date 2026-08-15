@@ -111,8 +111,21 @@ export default function LoginPage() {
                   <button type="button" onClick={() => navigator.clipboard?.writeText('demo@citizen.com / demo123')} style={{ padding: '8px 10px', background: '#f3f4f6', color: '#374151', borderRadius: 8, border: '1px solid #e5e7eb', fontSize: 12 }}>Copy</button>
                 </div>
               </div>
+              
+              {/* Staff Demo Account */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8, alignItems: 'center', padding: 10, background: 'white', border: '1px solid #e5e7eb', borderRadius: 10 }}>
+                <div>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: '#111827' }}>Staff</div>
+                  <div style={{ fontSize: 12, color: '#374151' }}>Email: <b>demo@staff.com</b></div>
+                  <div style={{ fontSize: 12, color: '#374151' }}>Password: <b>demo123</b></div>
+                </div>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <button type="button" onClick={() => { setEmail('demo@staff.com'); setPassword('demo123'); }} style={{ padding: '8px 10px', background: '#fffbeb', color: '#92400e', borderRadius: 8, border: '1px solid #fde68a', fontSize: 12, fontWeight: 600 }}>Fill Form</button>
+                  <button type="button" onClick={() => navigator.clipboard?.writeText('demo@staff.com / demo123')} style={{ padding: '8px 10px', background: '#f3f4f6', color: '#374151', borderRadius: 8, border: '1px solid #e5e7eb', fontSize: 12 }}>Copy</button>
+                </div>
+              </div>
             </div>
-            <div style={{ marginTop: 8, fontSize: 11, color: '#6b7280', textAlign: 'center' }}>
+            <div style={{ marginTop: 12, fontSize: 11, color: '#6b7280', textAlign: 'center' }}>
               Click Fill Form to auto-populate, then press Login.
             </div>
           </div>

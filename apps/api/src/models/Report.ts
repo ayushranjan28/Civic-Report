@@ -113,7 +113,31 @@ const reportSchema = new Schema<IReport>({
       trim: true,
       maxlength: [300, 'Feedback comment cannot exceed 300 characters']
     }
-  }
+  },
+  aiAnalysis: {
+    category: { type: String },
+    severityEstimate: { type: String, enum: ['Low', 'Medium', 'High', 'Critical'] },
+    keywords: [{ type: String }],
+    entities: [{ type: String }],
+    possibleDepartment: { type: String },
+    confidence: { type: Number, min: 0, max: 100 },
+    reasoning: { type: String }
+  },
+  clusterId: {
+    type: Schema.Types.ObjectId,
+    ref: 'IncidentCluster'
+  },
+  similarityScore: {
+    type: Number,
+    min: 0,
+    max: 1
+  },
+  clusteringReason: {
+    type: String
+  },
+  embedding: [{
+    type: Number
+  }]
 }, {
   timestamps: true,
   toJSON: { virtuals: true },

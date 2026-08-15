@@ -2,6 +2,8 @@ import { Request, Response } from 'express';
 import Report from '../models/Report';
 import Department from '../models/Department';
 import { AuthRequest, ApiResponse, ReportFilters } from '../types';
+import { processReportWithAI } from '../ai/service';
+
 
 export const createReport = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
@@ -21,6 +23,11 @@ export const createReport = async (req: AuthRequest, res: Response): Promise<voi
     });
 
     await report.save();
+
+    // Trigger AI processing in the background (fire and forget)
+    processReportWithAI(report._id as string, description).catch(err => {
+      console.error('Background AI processing failed to initiate:', err);
+    });
 
     // Populate the report with user details
     await report.populate('reportedBy', 'name phone');

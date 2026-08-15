@@ -22,7 +22,12 @@ export default function RootLayout({
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
         <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+        {/* Socket.io client — must load before Chart.js / Leaflet page scripts */}
+        <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
         <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+        {/* Leaflet.heat for heatmap layer */}
+        <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+
       </head>
       <body style={{ fontFamily: 'Inter, ui-sans-serif, system-ui' }}>{children}</body>
     </html>
